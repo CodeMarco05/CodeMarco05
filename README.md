@@ -32,22 +32,6 @@
 
 ###
 
-<img src="https://raw.githubusercontent.com/CodeMarco05/CodeMarco05/output/contributions-3d.webp" width="100%" alt="3D contribution graph with robots eating the commits" />
-
-###
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CodeMarco05/CodeMarco05/output/pacman-contribution-graph-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/CodeMarco05/CodeMarco05/output/pacman-contribution-graph.svg">
-  <img alt="pacman contribution graph" src="https://raw.githubusercontent.com/CodeMarco05/CodeMarco05/output/pacman-contribution-graph.svg">
-</picture>
-
-###
-
 <div align="center">
-  <img src="https://streak-stats.demolab.com?user=CodeMarco05&locale=en&mode=daily&theme=dracula&background=0D1117&hide_border=false&border_radius=5&order=3" height="150" alt="streak graph"  />
+  <img src="https://raw.githubusercontent.com/CodeMarco05/CodeMarco05/output/stats.svg" width="100%" alt="contribution streak stats" />
 </div>
-
-###
-
-<img src="assets/footer.webp" width="100%" alt="" />

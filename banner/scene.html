@@ -10,8 +10,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
-const footer = location.search.includes('footer');
-const W = 1600, H = footer ? 180 : 560, TAU = Math.PI*2;
+const W = 1600, H = 560, TAU = Math.PI*2;
 const out = document.getElementById('out'); out.width=W; out.height=H;
 const g = out.getContext('2d');
 
@@ -22,7 +21,7 @@ renderer.setSize(W,H);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1117);
 scene.fog = new THREE.Fog(0x0d1117, 18, 40);
-const camera = new THREE.PerspectiveCamera(footer?20:32, W/H, .1, 200);
+const camera = new THREE.PerspectiveCamera(32, W/H, .1, 200);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(W,H), .55, .4, .25));
@@ -66,7 +65,7 @@ function link(a,b,color,count,lift){
 }
 
 let update;
-if(!footer){
+{
   camera.position.set(0,6.2,17);
   camera.setViewOffset(W,H,-190,0,W,H);
   const k8s = node('Kubernetes', 3.6, .5, 0, 0x5b8cff);
@@ -81,22 +80,11 @@ if(!footer){
   const grid = new THREE.GridHelper(80,64,0x2b4a7a,0x1b2a44); grid.position.y=-1.7; scene.add(grid);
 }
 
-const dustN = footer?160:260, dust = [];
+const dustN = 260, dust = [];
 for(let i=0;i<dustN;i++){
   const d = new THREE.Mesh(new THREE.SphereGeometry(.025,6,6), glow(0x6ea8ff, .3+rnd()*.6));
-  const p = {x:rnd()*40-20, y:footer?rnd()*3-1.5:rnd()*10-2, z:rnd()*14-10, ph:rnd()*TAU};
+  const p = {x:rnd()*40-20, y:rnd()*10-2, z:rnd()*14-10, ph:rnd()*TAU};
   scene.add(d); dust.push({d,p});
-}
-
-const waves = [];
-if(footer){
-  camera.position.set(0,0,17);
-  [[0x5b8cff,0,.55],[0xff5d7a,2.1,.4],[0x7ee787,4.2,.3]].forEach(([c,ph,amp],w)=>{
-    const f = (x,t)=> Math.sin(x*.42+ph+t*TAU)*amp + Math.sin(x*.17-t*TAU+ph)*.25;
-    const l = line(Array.from({length:240},()=>new THREE.Vector3()),c,.6); scene.add(l);
-    const dots = Array.from({length:7},(_,i)=>{const d=new THREE.Mesh(new THREE.SphereGeometry(.07,10,10),glow(c));scene.add(d);return d;});
-    waves.push({f,l,dots,w});
-  });
 }
 
 update = t => {
@@ -111,20 +99,14 @@ update = t => {
     const u = (t*speed+off)%1;
     trail.forEach((d,k)=>{const v=u-k*.011; d.visible=v>=0; if(v>=0) curve.getPoint(v,d.position);});
   }));
-  waves.forEach(({f,l,dots,w})=>{
-    const a = l.geometry.attributes.position;
-    for(let i=0;i<a.count;i++){const x=-28+i*56/(a.count-1); a.setXYZ(i,x,f(x,t),0);}
-    a.needsUpdate=true; l.geometry.computeBoundingSphere();
-    dots.forEach((d,i)=>{const x=-28+((i+t+w*.33)%7)*8; d.position.set(x,f(x,t),0);});
-  });
-  if(!footer){ camera.position.x = Math.sin(t*TAU)*.7; camera.lookAt(0,-.1,0); }
+  camera.position.x = Math.sin(t*TAU)*.7; camera.lookAt(0,-.1,0);
 };
 
 const font = (w,s,m) => `${w} ${s}px ${m?'"SF Mono", Menlo, monospace':'-apple-system, "Helvetica Neue", sans-serif'}`;
 window.frame = t => {
   update(t); camera.updateMatrixWorld(); composer.render();
   g.drawImage(renderer.domElement,0,0);
-  if(!footer){
+  {
     const fade = g.createLinearGradient(0,0,820,0);
     fade.addColorStop(0,'rgba(13,17,23,.96)'); fade.addColorStop(.62,'rgba(13,17,23,.8)'); fade.addColorStop(1,'rgba(13,17,23,0)');
     g.fillStyle=fade; g.fillRect(0,0,820,H);

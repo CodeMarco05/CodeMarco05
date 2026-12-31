@@ -1,7 +1,4 @@
-// Renders the animated README images.
-//   node render.mjs banners [outDir]   header.webp + footer.webp
-//   node render.mjs graph [outDir]     contributions-3d.webp
-// "graph" needs GITHUB_TOKEN and GITHUB_USER, or CONTRIB_JSON (a saved GraphQL response).
+// Renders the animated README banner: node render.mjs [outDir]
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import {readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
@@ -10,23 +7,8 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 
 const root=import.meta.dirname;
-const [mode='banners', outDir=path.join(root,'..','assets')]=process.argv.slice(2);
+const outDir=process.argv[2]||path.join(root,'..','assets');
 const FPS=30;
-
-async function calendar(){
-  let json;
-  if(process.env.CONTRIB_JSON) json=JSON.parse(await readFile(process.env.CONTRIB_JSON));
-  else{
-    const res=await fetch('https://api.github.com/graphql',{method:'POST',
-      headers:{authorization:`bearer ${process.env.GITHUB_TOKEN}`,'user-agent':'readme-renderer'},
-      body:JSON.stringify({query:'query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionLevel}}}}}}',
-        variables:{login:process.env.GITHUB_USER}})});
-    json=await res.json();
-  }
-  const cal=json.data?.user?.contributionsCollection?.contributionCalendar;
-  if(!cal) throw new Error('No contribution data: '+JSON.stringify(json));
-  return cal;
-}
 
 const server=http.createServer(async(req,res)=>{
   try{
@@ -43,9 +25,7 @@ const browser=await puppeteer.launch({
   protocolTimeout:600000,
 });
 
-const jobs=mode==='graph'
-  ? [{name:'contributions-3d',page:'graph.html',seconds:12,q:72,data:await calendar()}]
-  : [{name:'header',page:'scene.html',seconds:8,q:62},{name:'footer',page:'scene.html?footer',seconds:6,q:62}];
+const jobs=[{name:'header',page:'scene.html',seconds:8,q:62}];
 
 await mkdir(outDir,{recursive:true});
 try{
@@ -54,7 +34,6 @@ try{
     page.on('pageerror',e=>console.error(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/${job.page}`);
     await page.waitForFunction('window.ready');
-    if(job.data) await page.evaluate(d=>window.init(d),job.data);
     const tmp=await mkdtemp(path.join(tmpdir(),'frames-'));
     const frames=job.seconds*FPS, args=['-loop','0'];
     for(let i=0;i<frames;i++){
