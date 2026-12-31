@@ -38,36 +38,19 @@ const day=(s,year)=>new Date(s+'T00:00:00Z').toLocaleDateString('en-US',{timeZon
 const range=s=>s.n?`${day(s.from)} – ${day(s.to)}`:'starts with the next commit';
 const since=days.find(d=>d.contributionCount)?.date;
 
-const card=(x,color,value,label,sub,delay)=>`
-  <g transform="translate(${x} 24)">
-    <g class="in" style="animation-delay:${delay}s">
-      <rect width="296" height="172" rx="14" fill="#161b26" stroke="#263041"/>
-      <rect class="bar" x="24" width="248" height="3" rx="1.5" fill="${color}" style="animation-delay:${delay+.3}s"/>
-      <text x="148" y="84" class="num" fill="${color}">${value}</text>
-      <text x="148" y="122" class="label">${label}</text>
-      <text x="148" y="150" class="sub">${sub}</text>
-    </g>
-  </g>`;
+const row=(y,name,value,note)=>`
+<text x="76" y="${y}" class="dim">${name}</text><text x="340" y="${y}" class="num">${value}</text><text x="376" y="${y}" class="dim">${note}</text>`;
 
-const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-label="${total} total contributions, current streak ${run.n} days, longest streak ${best.n} days">
+// same type, colours and left edge as the banner, on a 1600px grid
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="250" viewBox="0 0 1600 250" role="img" aria-label="${total} total contributions, current streak ${run.n} days, longest streak ${best.n} days">
 <style>
-  text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;text-anchor:middle}
-  .num{font-size:52px;font-weight:800}
-  .label{font-size:17px;font-weight:600;fill:#e6edf3}
-  .sub{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:13px;fill:#8b98ad}
-  .in{animation:in .7s ease-out both}
-  .bar{transform-box:fill-box;transform-origin:center;animation:bar .8s ease-out both}
-  .live{animation:pulse 2s ease-in-out infinite}
-  @keyframes in{from{opacity:0;transform:translateY(14px)}}
-  @keyframes bar{from{transform:scaleX(0)}}
-  @keyframes pulse{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  text{font:28px ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+  .cmd{fill:#7ee787}
+  .dim{fill:#7d8aa0}
+  .num{fill:#e6edf3;text-anchor:end;font-weight:700}
 </style>
-<rect width="960" height="220" rx="18" fill="#0d1117" stroke="#263041"/>
-${card(24,'#5b8cff',total.toLocaleString('en-US'),'Total contributions',since?`since ${day(since,true)}`:'',0)}
-${card(332,'#ff8a4c',run.n,'Current streak',range(run),.15)}
-${card(640,'#7ee787',best.n,'Longest streak',range(best),.3)}
-<circle class="live" cx="606" cy="46" r="5" fill="#ff8a4c"/>
+<rect width="1600" height="250" fill="#0d1117"/>
+<text x="76" y="58" class="cmd">$ git streak</text>${row(118,'total',total.toLocaleString('en-US'),since?`since ${day(since,true)}`:'')}${row(164,'current',run.n,range(run))}${row(210,'longest',best.n,range(best))}
 </svg>
 `;
 
