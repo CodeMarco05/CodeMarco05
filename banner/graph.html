@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#0d1117}canvas{display:block}</style>
+<canvas id="out"></canvas>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const W=1600, H=520, TAU=Math.PI*2;
+const out=document.getElementById('out'); out.width=W; out.height=H;
+const g=out.getContext('2d');
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(W,H);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0d1117);
+const camera=new THREE.PerspectiveCamera(22,W/H,1,400);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),.35,.3,.6));
+composer.addPass(new OutputPass());
+scene.add(new THREE.HemisphereLight(0xcfe0ff,0x101820,1.5));
+const sun=new THREE.DirectionalLight(0xffffff,1.8); sun.position.set(-10,20,12); scene.add(sun);
+
+const clamp=v=>Math.max(0,Math.min(1,v));
+const mat=(color,glow=0)=>new THREE.MeshStandardMaterial({color,roughness:.45,metalness:.15,emissive:color,emissiveIntensity:glow});
+const mesh=(geo,m,x=0,y=0,z=0,parent=scene)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o;};
+
+const LEVEL={NONE:0,FIRST_QUARTILE:1,SECOND_QUARTILE:2,THIRD_QUARTILE:3,FOURTH_QUARTILE:4};
+const colors=[0x1b222d,0x0e6b37,0x129a47,0x2fcc5a,0x6ff08a], heights=[.14,.6,1.1,1.7,2.4];
+
+// bots: each clears a band of rows while sweeping left to right
+const START=.03, END=.82, X0=-2, X1=58;
+const bandDefs=[{rows:[0,1],color:0x5b8cff,delay:.03},{rows:[2,3,4],color:0xffb02e,delay:0},{rows:[5,6],color:0xc77dff,delay:.05}];
+const botX=(b,t)=>X0+(X1-X0)*clamp((t-START-b.delay)/(END-START));
+const timeAt=(b,x)=>START+b.delay+(END-START)*(x-X0)/(X1-X0);
+
+let cells=[], months=[], total=0, weeksN=53;
+const px=c=>c-(weeksN-1)/2, pz=r=>r-3;
+
+function buildCells(cal){
+  total=cal.totalContributions; weeksN=cal.weeks.length;
+  const box=new RoundedBoxGeometry(.82,1,.82,2,.08);
+  let last=-1;
+  cal.weeks.forEach((w,c)=>{
+    const m=new Date(w.contributionDays[0].date+'T00:00:00Z').getUTCMonth();
+    if(m!==last){ if(last>=0) months.push({c,name:'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m]}); last=m; }
+    w.contributionDays.forEach(d=>{
+      const r=new Date(d.date+'T00:00:00Z').getUTCDay(), l=LEVEL[d.contributionLevel];
+      const block=mesh(box,mat(colors[l],l?.18+l*.05:0),px(c),0,pz(r));
+      const band=bandDefs.find(b=>b.rows.includes(r));
+      const bits=l?Array.from({length:3+l},()=>mesh(new THREE.BoxGeometry(.13,.13,.13),mat(colors[l],.8))):[];
+      cells.push({c,r,l,block,bits,at:timeAt(band,c)});
+    });
+  });
+}
+
+function makeBot(color){
+  const bot=new THREE.Group(); scene.add(bot);
+  const body=mesh(new RoundedBoxGeometry(1.5,.85,1.3,4,.28),mat(color,.25),0,.42,0,bot);
+  mesh(new RoundedBoxGeometry(.16,.42,1.06,3,.07),mat(0x0b0f16),.74,.08,0,body);
+  [-.27,.27].forEach(z=>mesh(new THREE.SphereGeometry(.11,16,16),mat(0xffffff,1.4),.83,.1,z,body));
+  const jaw=new THREE.Group(); jaw.position.set(-.45,0,0); bot.add(jaw);
+  mesh(new RoundedBoxGeometry(1.35,.24,1.16,3,.1),mat(color,.1),.55,-.1,0,jaw);
+  [-.36,-.12,.12,.36].forEach(z=>mesh(new THREE.ConeGeometry(.08,.18,8),mat(0xffffff,.3),1.14,.08,z,jaw));
+  mesh(new THREE.CylinderGeometry(.03,.03,.45,8),mat(0x8b98ad),-.2,.62,0,body);
+  const tip=mesh(new THREE.SphereGeometry(.12,16,16),mat(color,2),-.2,.9,0,body);
+  return {bot,body,jaw,tip};
+}
+
+function makeBug(){
+  const bug=new THREE.Group(); scene.add(bug);
+  const shell=mesh(new THREE.SphereGeometry(.45,24,16),mat(0xff4d5e,.3),0,.28,0,bug); shell.scale.set(1.15,.75,.95);
+  mesh(new THREE.SphereGeometry(.24,16,16),mat(0x3a1218),.55,.24,0,bug);
+  [-.12,.12].forEach(z=>mesh(new THREE.SphereGeometry(.07,10,10),mat(0xffffff,1.2),.74,.3,z,bug));
+  const legs=[-.3,0,.3].flatMap(x=>[-1,1].map(side=>{
+    const leg=new THREE.Group(); leg.position.set(x,.2,side*.35); bug.add(leg);
+    mesh(new THREE.BoxGeometry(.08,.07,.45),mat(0x9b2b38,.2),0,-.08,side*.2,leg).rotation.x=side*.45;
+    return leg; }));
+  return {bug,legs};
+}
+
+let actors=[];
+window.init=cal=>{
+  buildCells(cal);
+  actors=bandDefs.map((b,i)=>({b,i,...makeBot(b.color),bugs:[makeBug()]}));
+};
+
+// height of the path: follows the blocks still standing under the bot
+const level=(b,x,t)=>{
+  let sum=0, n=0;
+  cells.forEach(c=>{ if(b.rows.includes(c.r) && Math.abs(px(c.c)-x)<.8 && t<c.at+.012){ sum+=heights[c.l]; n++; } });
+  return n? sum/n*.35 : .1;
+};
+
+window.frame=t=>{
+  cells.forEach(c=>{
+    const eaten=clamp((t-c.at)/.022), back=clamp((t-(.87+c.c/weeksN*.07))/.05);
+    const k=eaten*(1-back*back*(3-2*back));
+    const h=heights[c.l]*(1-k)+.1*k;
+    c.block.scale.y=h; c.block.position.y=h/2;
+    c.block.material.color.setHex(k>.5?colors[0]:colors[c.l]);
+    c.block.material.emissive.setHex(k>.5?colors[0]:colors[c.l]);
+    const u=(t-c.at)/.05;
+    c.bits.forEach((bit,i)=>{
+      bit.visible=u>0&&u<1; if(!bit.visible) return;
+      const a=i*2.4+c.c;
+      bit.position.set(px(c.c)+Math.cos(a)*u*1.1, heights[c.l]+u*2.6-u*u*2.4, pz(c.r)+Math.sin(a)*u*.9);
+      bit.scale.setScalar(1-u); bit.rotation.set(u*6+i,u*5,0);
+    });
+  });
+  actors.forEach(({b,i,bot,jaw,tip,bugs})=>{
+    const mid=(pz(b.rows[0])+pz(b.rows.at(-1)))/2;
+    const x=px(botX(b,t));
+    const grow=clamp((t-START-b.delay)/.03)*clamp((END+b.delay-t)/.03);
+    bot.visible=grow>0; bot.scale.setScalar(grow*(b.rows.length>2?1.25:1.1));
+    bot.position.set(x, level(b,x,t)+.25+Math.abs(Math.sin(t*TAU*24+i))*.18, mid+Math.sin(t*TAU*9+i*2)*.3);
+    bot.rotation.y=-Math.cos(t*TAU*9+i*2)*.18;
+    jaw.rotation.z=-(.5+.5*Math.sin(t*TAU*36+i))*.55;
+    tip.material.emissiveIntensity=1.2+Math.sin(t*TAU*30+i)*.9;
+    bugs.forEach(({bug,legs},j)=>{
+      const lag=.075+j*.05, tt=t-lag;
+      const g2=clamp((tt-START-b.delay)/.03)*clamp((END+b.delay-tt)/.03);
+      const bx=px(botX(b,tt));
+      bug.visible=g2>0; bug.scale.setScalar(g2);
+      bug.position.set(bx, level(b,bx,t)+.12+Math.abs(Math.sin(t*TAU*40+j))*.06, mid+Math.sin(tt*TAU*9+i*2)*.4);
+      bug.rotation.y=-Math.cos(tt*TAU*9+i*2)*.25;
+      legs.forEach((l,k)=>l.rotation.y=Math.sin(t*TAU*72+k*2)*.45);
+    });
+  });
+  const s=Math.sin(t*TAU);
+  camera.position.set(s*2.5,36,49); camera.lookAt(0,-.4,.3);
+  composer.render(); g.drawImage(renderer.domElement,0,0);
+  const project=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera);return [(v.x+1)/2*W,(1-v.y)/2*H];};
+  g.font='500 20px "SF Mono", Menlo, monospace'; g.fillStyle='#7d8aa0'; g.textAlign='center';
+  months.forEach(m=>{const [x,y]=project(px(m.c),0,4.6); g.fillText(m.name,x,y+8);});
+  g.textAlign='left'; g.font='700 34px -apple-system, "Helvetica Neue", sans-serif'; g.fillStyle='#e6edf3';
+  g.fillText(`${total.toLocaleString('en-US')} contributions`,56,66);
+  g.font='500 20px "SF Mono", Menlo, monospace'; g.fillStyle='#7ee787';
+  g.fillText('$ commits --last-year | munch',56,100);
+  return out.toDataURL('image/png');
+};
+window.ready=true;
+</script>

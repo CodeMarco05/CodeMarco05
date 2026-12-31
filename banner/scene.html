@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#0d1117}canvas{display:block}</style>
+<canvas id="out"></canvas>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const footer = location.search.includes('footer');
+const W = 1600, H = footer ? 180 : 560, TAU = Math.PI*2;
+const out = document.getElementById('out'); out.width=W; out.height=H;
+const g = out.getContext('2d');
+
+let seed = 7; const rnd = () => (seed = seed*16807 % 2147483647) / 2147483647;
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(W,H); 
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+scene.fog = new THREE.Fog(0x0d1117, 18, 40);
+const camera = new THREE.PerspectiveCamera(footer?20:32, W/H, .1, 200);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W,H), .55, .4, .25));
+composer.addPass(new OutputPass());
+
+const glow = (c,k=1) => new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k)});
+const line = (pts,c,o) => new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+  new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o}));
+
+const nodes = [], links = [], labels = [];
+function node(name,x,y,z,color){
+  const n = new THREE.Group(); n.position.set(x,y,z);
+  const slabs = [];
+  for(let i=0;i<3;i++){
+    const geo = new THREE.BoxGeometry(1.5,.34,1.5);
+    const s = new THREE.Group(); s.position.y = i*.46-.46;
+    s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color:0x161d29,transparent:true,opacity:.92})));
+    s.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color})));
+    const leds = [0,1,2].map(j=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.02),glow(color));
+      l.position.set(-.5+j*.2,0,.77); s.add(l); return l;});
+    n.add(s); slabs.push({s,leds});
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25,.012,8,80), glow(color,.7));
+  ring.rotation.x = Math.PI/2; ring.position.y=-.75; n.add(ring);
+  scene.add(n); const o={name,n,slabs,color,ring,base:y,phase:nodes.length*1.3}; nodes.push(o); return o;
+}
+function link(a,b,color,count,lift){
+  const p = a.n.position.clone(), q = b.n.position.clone();
+  const m = p.clone().add(q).multiplyScalar(.5); m.y += lift;
+  const curve = new THREE.QuadraticBezierCurve3(p,m,q);
+  scene.add(line(curve.getPoints(60),color,.28));
+  const packets = [];
+  for(let i=0;i<count;i++){
+    const trail = Array.from({length:12},(_,k)=>{
+      const d = new THREE.Mesh(new THREE.SphereGeometry(.085*(1-k/14),10,10),
+        new THREE.MeshBasicMaterial({color,transparent:true,opacity:1-k/12}));
+      scene.add(d); return d;});
+    packets.push({trail,off:i/count+rnd()*.1});
+  }
+  links.push({curve,packets,speed:1+(links.length%2)});
+}
+
+let update;
+if(!footer){
+  camera.position.set(0,6.2,17);
+  camera.setViewOffset(W,H,-190,0,W,H);
+  const k8s = node('Kubernetes', 3.6, .5, 0, 0x5b8cff);
+  const kafka = node('Kafka', -.1, -.2, 1.4, 0xe6edf3);
+  const pg = node('Postgres', 7.3, -.3, 1.6, 0x4fc3f7);
+  const rust = node('Rust', .9, 1.0, -3.6, 0xff8a4c);
+  const java = node('Java', 6.9, 1.1, -3.4, 0xff5d7a);
+  link(k8s,kafka,0x8fb4ff,3,1.6); link(k8s,pg,0x4fc3f7,3,1.6);
+  link(k8s,rust,0xff8a4c,2,1.5);  link(k8s,java,0xff5d7a,2,1.5);
+  link(rust,kafka,0xffb38a,2,1.2); link(java,pg,0xff9bb0,2,1.2);
+  link(kafka,pg,0x7ee787,3,-.2);
+  const grid = new THREE.GridHelper(80,64,0x2b4a7a,0x1b2a44); grid.position.y=-1.7; scene.add(grid);
+}
+
+const dustN = footer?160:260, dust = [];
+for(let i=0;i<dustN;i++){
+  const d = new THREE.Mesh(new THREE.SphereGeometry(.025,6,6), glow(0x6ea8ff, .3+rnd()*.6));
+  const p = {x:rnd()*40-20, y:footer?rnd()*3-1.5:rnd()*10-2, z:rnd()*14-10, ph:rnd()*TAU};
+  scene.add(d); dust.push({d,p});
+}
+
+const waves = [];
+if(footer){
+  camera.position.set(0,0,17);
+  [[0x5b8cff,0,.55],[0xff5d7a,2.1,.4],[0x7ee787,4.2,.3]].forEach(([c,ph,amp],w)=>{
+    const f = (x,t)=> Math.sin(x*.42+ph+t*TAU)*amp + Math.sin(x*.17-t*TAU+ph)*.25;
+    const l = line(Array.from({length:240},()=>new THREE.Vector3()),c,.6); scene.add(l);
+    const dots = Array.from({length:7},(_,i)=>{const d=new THREE.Mesh(new THREE.SphereGeometry(.07,10,10),glow(c));scene.add(d);return d;});
+    waves.push({f,l,dots,w});
+  });
+}
+
+update = t => {
+  dust.forEach(({d,p})=>d.position.set(p.x+Math.sin(t*TAU+p.ph)*.35, p.y+Math.cos(t*TAU+p.ph)*.25, p.z));
+  nodes.forEach((o,i)=>{
+    o.n.position.y = o.base + Math.sin(t*TAU+o.phase)*.14;
+    o.slabs.forEach(({s,leds},j)=>{ s.rotation.y = Math.sin(t*TAU+o.phase+j*.5)*.12;
+      leds.forEach((l,k)=>l.visible = Math.sin(t*TAU*(3+((i+j+k)%4))+i+j*2+k*3) > -.4); });
+    o.ring.scale.setScalar(1+Math.sin(t*TAU*2+o.phase)*.06);
+  });
+  links.forEach(({curve,packets,speed})=>packets.forEach(({trail,off})=>{
+    const u = (t*speed+off)%1;
+    trail.forEach((d,k)=>{const v=u-k*.011; d.visible=v>=0; if(v>=0) curve.getPoint(v,d.position);});
+  }));
+  waves.forEach(({f,l,dots,w})=>{
+    const a = l.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){const x=-28+i*56/(a.count-1); a.setXYZ(i,x,f(x,t),0);}
+    a.needsUpdate=true; l.geometry.computeBoundingSphere();
+    dots.forEach((d,i)=>{const x=-28+((i+t+w*.33)%7)*8; d.position.set(x,f(x,t),0);});
+  });
+  if(!footer){ camera.position.x = Math.sin(t*TAU)*.7; camera.lookAt(0,-.1,0); }
+};
+
+const font = (w,s,m) => `${w} ${s}px ${m?'"SF Mono", Menlo, monospace':'-apple-system, "Helvetica Neue", sans-serif'}`;
+window.frame = t => {
+  update(t); camera.updateMatrixWorld(); composer.render();
+  g.drawImage(renderer.domElement,0,0);
+  if(!footer){
+    const fade = g.createLinearGradient(0,0,820,0);
+    fade.addColorStop(0,'rgba(13,17,23,.96)'); fade.addColorStop(.62,'rgba(13,17,23,.8)'); fade.addColorStop(1,'rgba(13,17,23,0)');
+    g.fillStyle=fade; g.fillRect(0,0,820,H);
+    g.textAlign='center'; g.font=font(600,22,true);
+    nodes.forEach(o=>{
+      const v = o.n.position.clone(); v.y-=1.05; v.z+=.8; v.project(camera);
+      const x=(v.x+1)/2*W, y=(1-v.y)/2*H+16, w=g.measureText(o.name).width+22;
+      g.fillStyle='rgba(13,17,23,.85)'; g.beginPath(); g.roundRect(x-w/2,y-22,w,31,7); g.fill();
+      g.fillStyle='#'+new THREE.Color(o.color).getHexString(); g.fillText(o.name,x,y);
+    });
+    g.textAlign='left';
+    g.fillStyle='#7ee787'; g.font=font(500,26,true); g.fillText('$ whoami',76,150);
+    g.fillStyle='#ffffff'; g.font=font(800,104); g.fillText("Hey, I'm Marco",70,265);
+    g.fillStyle='#9fb4d0'; g.font=font(500,34); g.fillText('Backend developer from Germany',76,325);
+    const msgs=[['building backends, hosting applications','for others and myself'],['thinking big about architecture']];
+    const second = t >= .68, u = second ? (t-.68)/.32 : t/.68, msg = msgs[+second];
+    let n = Math.round(msg.join('').length*Math.max(0,Math.min(1,u/.4,(1-u)/.1)));
+    g.font=font(500,28,true); g.fillStyle='#5b8cff'; g.fillText('>',76,394);
+    g.fillStyle='#e6edf3';
+    let cx=108, cy=394;
+    msg.forEach((row,i)=>{ const part=row.slice(0,n); n-=part.length;
+      if(part){ cy=394+i*42; g.fillText(part,108,cy); cx=110+g.measureText(part).width; } });
+    if(Math.floor(t*24)%2===0) g.fillRect(cx,cy-23,13,28);
+  }
+  return out.toDataURL('image/png');
+};
+window.ready = true;
+</script>
