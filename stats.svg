@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="250" viewBox="0 0 1600 250" role="img" aria-label="2819 total contributions, current streak 4 days, longest streak 54 days">
+<style>
+  text{font:28px ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+  .cmd{fill:#7ee787}
+  .dim{fill:#7d8aa0}
+  .num{fill:#e6edf3;text-anchor:end;font-weight:700}
+</style>
+<rect width="1600" height="250" fill="#0d1117"/>
+<text x="76" y="58" class="cmd">$ git streak</text>
+<text x="76" y="118" class="dim">total</text><text x="340" y="118" class="num">2,819</text><text x="376" y="118" class="dim">since May 13, 2022</text>
+<text x="76" y="164" class="dim">current</text><text x="340" y="164" class="num">4</text><text x="376" y="164" class="dim">Dec 29 – Jan 1</text>
+<text x="76" y="210" class="dim">longest</text><text x="340" y="210" class="num">54</text><text x="376" y="210" class="dim">Feb 22 – Apr 16</text>
+</svg>
